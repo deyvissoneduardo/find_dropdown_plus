@@ -38,7 +38,7 @@ class _MyHomePageState extends State<MyHomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('FindDropdown Example')),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(25),
         child: Column(
           children: <Widget>[
@@ -190,8 +190,10 @@ class _MyHomePageState extends State<MyHomePage> {
                   },
             ),
             const SizedBox(height: 25),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 25,
+              runSpacing: 12,
               children: [
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
@@ -201,7 +203,6 @@ class _MyHomePageState extends State<MyHomePage> {
                   onPressed: () => countriesKey.currentState?.clear(),
                   child: const Text('Limpar Países'),
                 ),
-                const SizedBox(width: 25),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).primaryColor,
@@ -210,7 +211,6 @@ class _MyHomePageState extends State<MyHomePage> {
                   onPressed: () => nameKey.currentState?.clear(),
                   child: const Text('Limpar Nome'),
                 ),
-                const SizedBox(width: 25),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).primaryColor,
@@ -219,7 +219,6 @@ class _MyHomePageState extends State<MyHomePage> {
                   onPressed: () => chipSingleKey.currentState?.clear(),
                   child: const Text('Limpar Chip'),
                 ),
-                const SizedBox(width: 25),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).primaryColor,
