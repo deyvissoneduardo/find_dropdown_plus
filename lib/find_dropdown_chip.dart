@@ -53,6 +53,22 @@ class FindDropdownChip<T> extends StatefulWidget {
   /// Dica anunciada por leitores de tela ao focar o campo.
   final String? semanticHint;
 
+  /// Texto exibido quando nada está selecionado.
+  final String? hintText;
+
+  /// Quando `false`, o campo fica desabilitado e os chips não podem ser
+  /// removidos.
+  final bool enabled;
+
+  /// Quando validar automaticamente. Veja [FindDropdown.autovalidateMode].
+  final AutovalidateMode autovalidateMode;
+
+  /// Chamado por `Form.save()` (modo single).
+  final FindDropdownChangedType<T>? onSaved;
+
+  /// Chamado por `Form.save()` (modo multiSelect).
+  final FindDropdownMultipleItemsChangedType<T>? onMultipleItemsSaved;
+
   const FindDropdownChip({
     super.key,
     required FindDropdownChangedType<T?> onChanged,
@@ -81,8 +97,13 @@ class FindDropdownChip<T> extends StatefulWidget {
     this.chipBuilder,
     this.clearButtonTooltip,
     this.semanticHint,
+    this.hintText,
+    this.enabled = true,
+    this.autovalidateMode = AutovalidateMode.onUserInteraction,
+    this.onSaved,
     // ignore: prefer_initializing_formals
   }) : onChanged = onChanged,
+       onMultipleItemsSaved = null,
        validateMultipleItems = null,
        multipleSelectedItems = null,
        onMultipleItemsChanged = null;
@@ -115,7 +136,13 @@ class FindDropdownChip<T> extends StatefulWidget {
     this.chipBuilder,
     this.clearButtonTooltip,
     this.semanticHint,
+    this.hintText,
+    this.enabled = true,
+    this.autovalidateMode = AutovalidateMode.onUserInteraction,
+    FindDropdownMultipleItemsChangedType<T>? onSaved,
   }) : onChanged = null,
+       onSaved = null,
+       onMultipleItemsSaved = onSaved,
        validateMultipleItems = validate,
        multipleSelectedItems = selectedItems,
        onMultipleItemsChanged = onChanged,
@@ -192,11 +219,18 @@ class FindDropdownChipState<T> extends State<FindDropdownChip<T>> {
         theme: widget.theme,
         clearButtonTooltip: widget.clearButtonTooltip,
         semanticHint: widget.semanticHint,
+        hintText: widget.hintText,
+        enabled: widget.enabled,
+        autovalidateMode: widget.autovalidateMode,
+        onSaved: widget.onMultipleItemsSaved,
         dropdownBuilder: (context, selectedItems) => _MultiChipContainer<T>(
           theme: widget.theme,
           items: selectedItems,
           dropdownKey: _dropdownKey,
           showClearButton: widget.showClearButton,
+          hintText: widget.hintText,
+          enabled: widget.enabled,
+          hasError: _dropdownKey.currentState?.errorText != null,
           clearButtonTooltip: widget.clearButtonTooltip,
           onMultipleItemsChanged: widget.onMultipleItemsChanged!,
           buildChip: _buildChip,
@@ -229,10 +263,17 @@ class FindDropdownChipState<T> extends State<FindDropdownChip<T>> {
       theme: widget.theme,
       clearButtonTooltip: widget.clearButtonTooltip,
       semanticHint: widget.semanticHint,
+      hintText: widget.hintText,
+      enabled: widget.enabled,
+      autovalidateMode: widget.autovalidateMode,
+      onSaved: widget.onSaved,
       dropdownBuilder: (context, selectedItem) => _SingleChipContainer<T>(
         theme: widget.theme,
         item: selectedItem,
         showClearButton: widget.showClearButton,
+        hintText: widget.hintText,
+        enabled: widget.enabled,
+        hasError: _dropdownKey.currentState?.errorText != null,
         clearButtonTooltip: widget.clearButtonTooltip,
         onClear: () {
           _dropdownKey.currentState?.clear();
@@ -250,6 +291,9 @@ class _SingleChipContainer<T> extends StatelessWidget {
     this.item,
     this.showClearButton = false,
     this.clearButtonTooltip,
+    this.hintText,
+    this.enabled = true,
+    this.hasError = false,
     this.onClear,
     required this.buildChip,
   });
@@ -258,6 +302,9 @@ class _SingleChipContainer<T> extends StatelessWidget {
   final T? item;
   final bool showClearButton;
   final String? clearButtonTooltip;
+  final String? hintText;
+  final bool enabled;
+  final bool hasError;
   final VoidCallback? onClear;
   final Widget Function(
     BuildContext context,
@@ -274,22 +321,22 @@ class _SingleChipContainer<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 4, 0, 4),
       constraints: const BoxConstraints(minHeight: kFindDropdownMinHeight),
-      decoration: style.decoration(),
+      decoration: style.decoration(hasError: hasError, enabled: enabled),
       child: Row(
         children: <Widget>[
           Expanded(
             child: item != null
                 ? buildChip(context, item as T, null, theme)
-                : const SizedBox.shrink(),
+                : _Hint(text: hintText, style: style),
           ),
-          if (showClearButton && item != null)
+          if (enabled && showClearButton && item != null)
             FindDropdownClearButton(
               onPressed: onClear,
               color: style.iconColor,
               tooltip: clearButtonTooltip,
             )
           else
-            _ArrowIcon(color: style.iconColor),
+            _ArrowIcon(color: enabled ? style.iconColor : style.disabledColor),
         ],
       ),
     );
@@ -303,6 +350,9 @@ class _MultiChipContainer<T> extends StatelessWidget {
     required this.dropdownKey,
     this.showClearButton = false,
     this.clearButtonTooltip,
+    this.hintText,
+    this.enabled = true,
+    this.hasError = false,
     required this.onMultipleItemsChanged,
     required this.buildChip,
   });
@@ -312,6 +362,9 @@ class _MultiChipContainer<T> extends StatelessWidget {
   final GlobalKey<FindDropdownState<T>> dropdownKey;
   final bool showClearButton;
   final String? clearButtonTooltip;
+  final String? hintText;
+  final bool enabled;
+  final bool hasError;
   final FindDropdownMultipleItemsChangedType<T> onMultipleItemsChanged;
   final Widget Function(
     BuildContext context,
@@ -328,26 +381,37 @@ class _MultiChipContainer<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 4, 0, 4),
       constraints: const BoxConstraints(minHeight: kFindDropdownMinHeight),
-      decoration: style.decoration(),
+      decoration: style.decoration(hasError: hasError, enabled: enabled),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
           Expanded(
             child: items.isEmpty
-                ? const SizedBox.shrink()
+                ? _Hint(text: hintText, style: style)
                 : Wrap(
                     spacing: 6,
                     runSpacing: 6,
                     children: items.map((item) {
-                      return buildChip(context, item, () {
-                        final newList = items.where((x) => x != item).toList();
-                        dropdownKey.currentState?.setSelectedItem(newList);
-                        onMultipleItemsChanged(newList);
-                      }, theme);
+                      return buildChip(
+                        context,
+                        item,
+                        enabled
+                            ? () {
+                                final newList = items
+                                    .where((x) => x != item)
+                                    .toList();
+                                dropdownKey.currentState?.setSelectedItem(
+                                  newList,
+                                );
+                                onMultipleItemsChanged(newList);
+                              }
+                            : null,
+                        theme,
+                      );
                     }).toList(),
                   ),
           ),
-          if (showClearButton && items.isNotEmpty)
+          if (enabled && showClearButton && items.isNotEmpty)
             FindDropdownClearButton(
               onPressed: () {
                 dropdownKey.currentState?.setSelectedItem(<T>[]);
@@ -357,7 +421,7 @@ class _MultiChipContainer<T> extends StatelessWidget {
               tooltip: clearButtonTooltip,
             )
           else
-            _ArrowIcon(color: style.iconColor),
+            _ArrowIcon(color: enabled ? style.iconColor : style.disabledColor),
         ],
       ),
     );
@@ -374,6 +438,27 @@ class _ArrowIcon extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Icon(Icons.arrow_drop_down, size: 24, color: color),
+    );
+  }
+}
+
+class _Hint extends StatelessWidget {
+  const _Hint({required this.text, required this.style});
+
+  final String? text;
+  final FindDropdownFieldStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = this.text;
+    if (text == null) return const SizedBox.shrink();
+    return ExcludeSemantics(
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: style.hintStyle,
+      ),
     );
   }
 }

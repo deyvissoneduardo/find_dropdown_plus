@@ -2,10 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:select_dialog/select_dialog.dart';
 
-import 'find_dropdown_bloc.dart';
 import 'find_dropdown_theme.dart';
 import 'src/field_style.dart';
-import 'validation_message_widget.dart';
 
 export 'find_dropdown_chip.dart';
 export 'find_dropdown_theme.dart';
@@ -30,6 +28,11 @@ typedef FindDropdownItemBuilderType<T> = Widget Function(
   bool isSelected,
 );
 
+/// Campo de seleção com busca, para um item ([FindDropdown.new]) ou vários
+/// ([FindDropdown.multiSelect]).
+///
+/// Integra-se a um [Form]: participa de `Form.validate()`, `Form.save()` e
+/// `Form.reset()`.
 class FindDropdown<T> extends StatefulWidget {
   final String? label;
   final bool labelVisible;
@@ -84,6 +87,26 @@ class FindDropdown<T> extends StatefulWidget {
   /// (ex.: `'Toque duas vezes para escolher'`).
   final String? semanticHint;
 
+  /// Texto exibido no campo quando nada está selecionado
+  /// (ex.: `'Selecione um país'`).
+  final String? hintText;
+
+  /// Quando `false`, o campo não abre o diálogo, oculta o botão limpar e é
+  /// exibido com aparência desabilitada.
+  final bool enabled;
+
+  /// Quando validar automaticamente. Padrão:
+  /// [AutovalidateMode.onUserInteraction] (valida após o usuário alterar o
+  /// valor). Use [AutovalidateMode.disabled] para validar só via
+  /// `Form.validate()`.
+  final AutovalidateMode autovalidateMode;
+
+  /// Chamado por `Form.save()` com o valor atual (modo single).
+  final FindDropdownChangedType<T>? onSaved;
+
+  /// Chamado por `Form.save()` com os itens atuais (modo multiSelect).
+  final FindDropdownMultipleItemsChangedType<T>? onMultipleItemsSaved;
+
   const FindDropdown.multiSelect({
     super.key,
     required FindDropdownMultipleItemsChangedType<T> onChanged,
@@ -112,12 +135,18 @@ class FindDropdown<T> extends StatefulWidget {
     this.theme,
     this.clearButtonTooltip,
     this.semanticHint,
+    this.hintText,
+    this.enabled = true,
+    this.autovalidateMode = AutovalidateMode.onUserInteraction,
+    FindDropdownMultipleItemsChangedType<T>? onSaved,
     @Deprecated("Use 'hintText' property from searchBoxDecoration")
     this.searchHint,
   }) : dropdownMultipleItemsBuilder = dropdownBuilder,
        multipleSelectedItems = selectedItems,
        onMultipleItemsChanged = onChanged,
        validateMultipleItems = validate,
+       onMultipleItemsSaved = onSaved,
+       onSaved = null,
        validate = null,
        dropdownBuilder = null,
        selectedItem = null,
@@ -151,6 +180,10 @@ class FindDropdown<T> extends StatefulWidget {
     this.theme,
     this.clearButtonTooltip,
     this.semanticHint,
+    this.hintText,
+    this.enabled = true,
+    this.autovalidateMode = AutovalidateMode.onUserInteraction,
+    this.onSaved,
     @Deprecated("Use 'hintText' property from searchBoxDecoration")
     this.searchHint,
     // ignore: prefer_initializing_formals
@@ -158,22 +191,35 @@ class FindDropdown<T> extends StatefulWidget {
        validateMultipleItems = null,
        dropdownMultipleItemsBuilder = null,
        multipleSelectedItems = null,
-       onMultipleItemsChanged = null;
+       onMultipleItemsChanged = null,
+       onMultipleItemsSaved = null;
 
   @override
   FindDropdownState<T> createState() => FindDropdownState<T>();
 }
 
 class FindDropdownState<T> extends State<FindDropdown<T>> {
-  // ignore: strict_raw_type
-  late FindDropdownBloc<dynamic> _bloc;
+  final _fieldKey = GlobalKey<FormFieldState<Object?>>();
+  bool _focused = false;
 
   bool get isMultipleItems => widget.onMultipleItemsChanged != null;
+
+  Object? get _initialValue => isMultipleItems
+      ? List<T>.of(widget.multipleSelectedItems ?? <T>[])
+      : widget.selectedItem;
+
+  /// Mensagem de erro de validação atual, ou `null` se válido.
+  String? get errorText => _fieldKey.currentState?.errorText;
+
+  /// Valida o campo e retorna `true` se estiver válido.
+  bool validate() => _fieldKey.currentState?.validate() ?? true;
 
   void setSelectedItem(dynamic item) {
     if (isMultipleItems) assert(item is List<T>);
     if (!isMultipleItems) assert(item == null || item is T);
-    _bloc.selected$.add(item);
+    _fieldKey.currentState?.didChange(
+      isMultipleItems ? List<T>.of(item as List<T>) : item,
+    );
   }
 
   void clear() {
@@ -193,40 +239,36 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
   }
 
   @override
-  void initState() {
-    super.initState();
-    if (isMultipleItems) {
-      _bloc = FindDropdownBloc<List<T>>(
-        seedValue: widget.multipleSelectedItems ?? [],
-        validate: widget.validateMultipleItems,
-      );
-    } else {
-      _bloc = FindDropdownBloc<T>(
-        seedValue: widget.selectedItem,
-        validate: widget.validate,
-      );
-    }
-  }
-
-  @override
   void didUpdateWidget(covariant FindDropdown<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (isMultipleItems) {
-      if (!listEquals(
-        oldWidget.multipleSelectedItems,
-        widget.multipleSelectedItems,
-      )) {
-        _bloc.selected$.add(List<T>.of(widget.multipleSelectedItems ?? <T>[]));
-      }
-    } else if (oldWidget.selectedItem != widget.selectedItem) {
-      _bloc.selected$.add(widget.selectedItem);
+    final changed = isMultipleItems
+        ? !listEquals(
+            oldWidget.multipleSelectedItems,
+            widget.multipleSelectedItems,
+          )
+        : oldWidget.selectedItem != widget.selectedItem;
+    if (changed) {
+      // Atualiza após o frame atual: didChange agenda um rebuild do FormField.
+      final value = _initialValue;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _fieldKey.currentState?.didChange(value);
+      });
     }
   }
 
-  @override
-  void dispose() {
-    _bloc.dispose().ignore();
-    super.dispose();
+  String? _validator(Object? value) {
+    if (isMultipleItems) {
+      return widget.validateMultipleItems?.call(value as List<T>?);
+    }
+    return widget.validate?.call(value as T?);
+  }
+
+  void _onSaved(Object? value) {
+    if (isMultipleItems) {
+      widget.onMultipleItemsSaved?.call((value as List<T>?) ?? <T>[]);
+    } else {
+      widget.onSaved?.call(value as T?);
+    }
   }
 
   InputDecoration? get _effectiveSearchBoxDecoration {
@@ -257,22 +299,18 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
     return base;
   }
 
-  bool _focused = false;
-
-  void _openDialog({
-    required T? selectedValue,
-    required List<T>? multipleSelectedValues,
-  }) {
+  void _openDialog(FormFieldState<Object?> field) {
+    final value = field.value;
     SelectDialog.showModal<T>(
       context,
       items: widget.items,
       label: widget.label,
       onFind: widget.onFind,
-      multipleSelectedValues: multipleSelectedValues,
+      multipleSelectedValues: isMultipleItems ? value as List<T>? : null,
       okButtonBuilder: widget.okButtonBuilder,
       showSearchBox: widget.showSearchBox,
       itemBuilder: widget.dropdownItemBuilder,
-      selectedValue: selectedValue,
+      selectedValue: isMultipleItems ? null : value as T?,
       searchBoxDecoration: _effectiveSearchBoxDecoration,
       backgroundColor: widget.backgroundColor,
       // ignore: deprecated_member_use
@@ -287,14 +325,14 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
       onMultipleItemsChange: isMultipleItems
           ? (items) {
               final copy = List<T>.of(items);
-              _bloc.selected$.add(copy);
+              field.didChange(copy);
               widget.onMultipleItemsChanged?.call(copy);
             }
           : null,
       onChange: isMultipleItems
           ? null
           : (item) {
-              _bloc.selected$.add(item);
+              field.didChange(item);
               widget.onChanged?.call(item);
             },
     );
@@ -304,13 +342,26 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
     BuildContext context, {
     required String? title,
     required bool hasValue,
+    required bool hasError,
   }) {
     final style = FindDropdownFieldStyle.of(context, widget.theme);
-    final showClearButton = hasValue && widget.showClearButton;
+    final enabled = widget.enabled;
+    final showClearButton = enabled && hasValue && widget.showClearButton;
+    final iconColor = enabled ? style.iconColor : style.disabledColor;
+    final showHint = !hasValue && widget.hintText != null;
+    final textStyle = !enabled
+        ? style.selectedItemStyle.copyWith(color: style.disabledColor)
+        : showHint
+        ? style.hintStyle
+        : style.selectedItemStyle;
     return Container(
       padding: const EdgeInsets.only(left: 15),
       constraints: const BoxConstraints(minHeight: kFindDropdownMinHeight),
-      decoration: style.decoration(focused: _focused),
+      decoration: style.decoration(
+        focused: _focused && enabled,
+        hasError: hasError,
+        enabled: enabled,
+      ),
       child: Row(
         children: <Widget>[
           Expanded(
@@ -319,10 +370,10 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
               // O valor já é anunciado via Semantics.value do campo.
               child: ExcludeSemantics(
                 child: Text(
-                  title ?? '',
+                  showHint ? widget.hintText! : (title ?? ''),
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
-                  style: style.selectedItemStyle,
+                  style: textStyle,
                 ),
               ),
             ),
@@ -330,20 +381,71 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
           if (showClearButton)
             FindDropdownClearButton(
               onPressed: _clearByUser,
-              color: style.iconColor,
+              color: iconColor,
               tooltip: widget.clearButtonTooltip,
             )
           else
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Icon(
-                Icons.arrow_drop_down,
-                size: 24,
-                color: style.iconColor,
-              ),
+              child: Icon(Icons.arrow_drop_down, size: 24, color: iconColor),
             ),
         ],
       ),
+    );
+  }
+
+  Widget _buildField(FormFieldState<Object?> field) {
+    final context = field.context;
+    List<T>? multipleSelectedValues;
+    T? selectedValue;
+    if (isMultipleItems) {
+      multipleSelectedValues = (field.value as List<T>?) ?? <T>[];
+    } else {
+      selectedValue = field.value as T?;
+    }
+    final title = isMultipleItems
+        ? multipleSelectedValues!.join(', ')
+        : selectedValue?.toString();
+    final hasValue = isMultipleItems
+        ? multipleSelectedValues!.isNotEmpty
+        : selectedValue != null;
+
+    final child =
+        widget.dropdownBuilder?.call(context, selectedValue) ??
+        widget.dropdownMultipleItemsBuilder?.call(
+          context,
+          multipleSelectedValues ?? <T>[],
+        ) ??
+        _buildDefaultField(
+          context,
+          title: title,
+          hasValue: hasValue,
+          hasError: field.hasError,
+        );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Semantics(
+          button: true,
+          enabled: widget.enabled,
+          label: widget.label,
+          value: hasValue ? title : null,
+          hint: widget.semanticHint ?? (hasValue ? null : widget.hintText),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(4.0),
+              onFocusChange: (focused) => setState(() => _focused = focused),
+              onTap: widget.enabled ? () => _openDialog(field) : null,
+              child: child,
+            ),
+          ),
+        ),
+        if (widget.validate != null || widget.validateMultipleItems != null)
+          _ErrorMessage(message: field.errorText, theme: widget.theme),
+      ],
     );
   }
 
@@ -360,55 +462,53 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
             child: Text(widget.label!, style: _effectiveLabelStyle(context)),
           ),
         if (widget.label != null) const SizedBox(height: 5),
-        StreamBuilder<dynamic>(
-          stream: _bloc.selected$,
-          builder: (context, snapshot) {
-            List<T>? multipleSelectedValues;
-            T? selectedValue;
-            if (isMultipleItems) {
-              multipleSelectedValues = (snapshot.data ?? <T>[]) as List<T>;
-            } else {
-              selectedValue = snapshot.data as T?;
-            }
-            final title = isMultipleItems
-                ? multipleSelectedValues!.join(', ')
-                : selectedValue?.toString();
-            final hasValue = isMultipleItems
-                ? multipleSelectedValues!.isNotEmpty
-                : selectedValue != null;
-
-            final child =
-                widget.dropdownBuilder?.call(context, selectedValue) ??
-                widget.dropdownMultipleItemsBuilder?.call(
-                  context,
-                  multipleSelectedValues ?? <T>[],
-                ) ??
-                _buildDefaultField(context, title: title, hasValue: hasValue);
-
-            return Semantics(
-              button: true,
-              label: widget.label,
-              value: title,
-              hint: widget.semanticHint,
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(4.0),
-                  onFocusChange: (focused) =>
-                      setState(() => _focused = focused),
-                  onTap: () => _openDialog(
-                    selectedValue: selectedValue,
-                    multipleSelectedValues: multipleSelectedValues,
-                  ),
-                  child: child,
-                ),
-              ),
-            );
-          },
+        FormField<Object?>(
+          key: _fieldKey,
+          initialValue: _initialValue,
+          enabled: widget.enabled,
+          autovalidateMode: widget.autovalidateMode,
+          validator: _validator,
+          onSaved: _onSaved,
+          builder: _buildField,
         ),
-        if (widget.validate != null || widget.validateMultipleItems != null)
-          ValidationMessageWidget(bloc: _bloc, theme: widget.theme),
       ],
+    );
+  }
+}
+
+class _ErrorMessage extends StatelessWidget {
+  const _ErrorMessage({required this.message, this.theme});
+
+  final String? message;
+  final FindDropdownThemeData? theme;
+
+  @override
+  Widget build(BuildContext context) {
+    final message = this.message;
+    final hasError = message != null && message.isNotEmpty;
+    final themeData = Theme.of(context);
+    final errorColor =
+        theme?.validationErrorColor ?? themeData.colorScheme.error;
+    final textStyle =
+        theme?.validationMessageStyle ??
+        (themeData.textTheme.bodySmall ?? const TextStyle()).copyWith(
+          color: errorColor,
+          fontFamily: theme?.fontFamily,
+        );
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 15),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        // liveRegion faz o leitor de tela anunciar o erro assim que ele
+        // aparece, sem que o usuário precise navegar até a mensagem.
+        child: hasError
+            ? Semantics(
+                liveRegion: true,
+                container: true,
+                child: Text(message, style: textStyle),
+              )
+            : const SizedBox.shrink(),
+      ),
     );
   }
 }

@@ -55,8 +55,14 @@ class FindDropdownFieldStyle {
   final TextStyle selectedItemStyle;
   final TextStyle hintStyle;
 
-  BoxDecoration decoration({bool focused = false, bool hasError = false}) {
-    final color = hasError
+  BoxDecoration decoration({
+    bool focused = false,
+    bool hasError = false,
+    bool enabled = true,
+  }) {
+    final color = !enabled
+        ? disabledColor.withValues(alpha: 0.12)
+        : hasError
         ? errorColor
         : focused
         ? focusedBorderColor

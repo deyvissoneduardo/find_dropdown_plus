@@ -3,9 +3,14 @@ import 'package:flutter/material.dart';
 import 'find_dropdown_bloc.dart';
 import 'find_dropdown_theme.dart';
 
+@Deprecated(
+  'Não é mais usado pelo FindDropdown, que agora exibe o erro do FormField. '
+  'Será removido na próxima versão major.',
+)
 class ValidationMessageWidget extends StatelessWidget {
   const ValidationMessageWidget({super.key, required this.bloc, this.theme});
 
+  // ignore: deprecated_member_use_from_same_package
   final FindDropdownBloc<dynamic> bloc;
   final FindDropdownThemeData? theme;
 

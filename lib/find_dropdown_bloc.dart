@@ -2,6 +2,10 @@ import 'rxdart/behavior_subject.dart';
 
 import 'package:flutter/material.dart';
 
+@Deprecated(
+  'Não é mais usado pelo FindDropdown, que agora é um FormField. '
+  'Será removido na próxima versão major.',
+)
 class FindDropdownBloc<T> {
   final textController = TextEditingController();
   final selected$ = BehaviorSubject<T?>();
