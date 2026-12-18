@@ -14,26 +14,31 @@ class ValidationMessageWidget extends StatelessWidget {
     return StreamBuilder<String?>(
       stream: bloc.validateMessageOut,
       builder: (context, snapshot) {
-        final hasError = snapshot.hasData && snapshot.data != null;
-        final errorColor = theme?.validationErrorColor ?? Colors.red;
-        final baseStyle =
-            theme?.validationMessageStyle ??
-            Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontFamily: theme?.fontFamily);
+        final message = snapshot.data;
+        final hasError = message != null && message.isNotEmpty;
+        final themeData = Theme.of(context);
+        final errorColor =
+            theme?.validationErrorColor ?? themeData.colorScheme.error;
         final textStyle =
-            baseStyle?.copyWith(
-              color: hasError ? errorColor : Colors.transparent,
-            ) ??
-            TextStyle(
-              color: hasError ? errorColor : Colors.transparent,
+            theme?.validationMessageStyle ??
+            (themeData.textTheme.bodySmall ?? const TextStyle()).copyWith(
+              color: errorColor,
               fontFamily: theme?.fontFamily,
             );
 
         return ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 15),
           child: Padding(
-            padding: const EdgeInsets.all(5),
-            child: Text(snapshot.data ?? "", style: textStyle),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            // liveRegion faz o leitor de tela anunciar o erro assim que ele
+            // aparece, sem que o usuário precise navegar até a mensagem.
+            child: hasError
+                ? Semantics(
+                    liveRegion: true,
+                    container: true,
+                    child: Text(message, style: textStyle),
+                  )
+                : const SizedBox.shrink(),
           ),
         );
       },

@@ -4,6 +4,7 @@ import 'package:select_dialog/select_dialog.dart';
 
 import 'find_dropdown_bloc.dart';
 import 'find_dropdown_theme.dart';
+import 'src/field_style.dart';
 import 'validation_message_widget.dart';
 
 export 'find_dropdown_chip.dart';
@@ -75,6 +76,14 @@ class FindDropdown<T> extends StatefulWidget {
   /// valores padrão.
   final FindDropdownThemeData? theme;
 
+  /// Tooltip e rótulo de acessibilidade do botão limpar.
+  /// Padrão: `'Limpar seleção'`.
+  final String? clearButtonTooltip;
+
+  /// Dica anunciada por leitores de tela ao focar o campo
+  /// (ex.: `'Toque duas vezes para escolher'`).
+  final String? semanticHint;
+
   const FindDropdown.multiSelect({
     super.key,
     required FindDropdownMultipleItemsChangedType<T> onChanged,
@@ -101,6 +110,8 @@ class FindDropdown<T> extends StatefulWidget {
     this.okButtonBuilder,
     this.labelVisible = true,
     this.theme,
+    this.clearButtonTooltip,
+    this.semanticHint,
     @Deprecated("Use 'hintText' property from searchBoxDecoration")
     this.searchHint,
   }) : dropdownMultipleItemsBuilder = dropdownBuilder,
@@ -138,6 +149,8 @@ class FindDropdown<T> extends StatefulWidget {
     this.okButtonBuilder,
     this.labelVisible = true,
     this.theme,
+    this.clearButtonTooltip,
+    this.semanticHint,
     @Deprecated("Use 'hintText' property from searchBoxDecoration")
     this.searchHint,
     // ignore: prefer_initializing_formals
@@ -244,155 +257,157 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
     return base;
   }
 
+  bool _focused = false;
+
+  void _openDialog({
+    required T? selectedValue,
+    required List<T>? multipleSelectedValues,
+  }) {
+    SelectDialog.showModal<T>(
+      context,
+      items: widget.items,
+      label: widget.label,
+      onFind: widget.onFind,
+      multipleSelectedValues: multipleSelectedValues,
+      okButtonBuilder: widget.okButtonBuilder,
+      showSearchBox: widget.showSearchBox,
+      itemBuilder: widget.dropdownItemBuilder,
+      selectedValue: selectedValue,
+      searchBoxDecoration: _effectiveSearchBoxDecoration,
+      backgroundColor: widget.backgroundColor,
+      // ignore: deprecated_member_use
+      titleStyle: _effectiveTitleStyle(context),
+      autofocus: widget.autofocus ?? false,
+      constraints: widget.constraints,
+      emptyBuilder: widget.emptyBuilder,
+      errorBuilder: widget.errorBuilder,
+      loadingBuilder: widget.loadingBuilder,
+      searchBoxMaxLines: widget.searchBoxMaxLines ?? 1,
+      searchBoxMinLines: widget.searchBoxMinLines ?? 1,
+      onMultipleItemsChange: isMultipleItems
+          ? (items) {
+              final copy = List<T>.of(items);
+              _bloc.selected$.add(copy);
+              widget.onMultipleItemsChanged?.call(copy);
+            }
+          : null,
+      onChange: isMultipleItems
+          ? null
+          : (item) {
+              _bloc.selected$.add(item);
+              widget.onChanged?.call(item);
+            },
+    );
+  }
+
+  Widget _buildDefaultField(
+    BuildContext context, {
+    required String? title,
+    required bool hasValue,
+  }) {
+    final style = FindDropdownFieldStyle.of(context, widget.theme);
+    final showClearButton = hasValue && widget.showClearButton;
+    return Container(
+      padding: const EdgeInsets.only(left: 15),
+      constraints: const BoxConstraints(minHeight: kFindDropdownMinHeight),
+      decoration: style.decoration(focused: _focused),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              // O valor já é anunciado via Semantics.value do campo.
+              child: ExcludeSemantics(
+                child: Text(
+                  title ?? '',
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                  style: style.selectedItemStyle,
+                ),
+              ),
+            ),
+          ),
+          if (showClearButton)
+            FindDropdownClearButton(
+              onPressed: _clearByUser,
+              color: style.iconColor,
+              tooltip: widget.clearButtonTooltip,
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Icon(
+                Icons.arrow_drop_down,
+                size: 24,
+                color: style.iconColor,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
+        // O rótulo é anunciado junto com o campo (Semantics abaixo), por
+        // isso o texto visível é excluído da árvore semântica.
         if (widget.label != null && widget.labelVisible)
-          Text(widget.label!, style: _effectiveLabelStyle(context)),
+          ExcludeSemantics(
+            child: Text(widget.label!, style: _effectiveLabelStyle(context)),
+          ),
         if (widget.label != null) const SizedBox(height: 5),
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            StreamBuilder<dynamic>(
-              stream: _bloc.selected$,
-              builder: (context, snapshot) {
-                List<T>? multipleSelectedValues;
-                if (isMultipleItems) {
-                  multipleSelectedValues = (snapshot.data ?? <T>[]) as List<T>;
-                }
+        StreamBuilder<dynamic>(
+          stream: _bloc.selected$,
+          builder: (context, snapshot) {
+            List<T>? multipleSelectedValues;
+            T? selectedValue;
+            if (isMultipleItems) {
+              multipleSelectedValues = (snapshot.data ?? <T>[]) as List<T>;
+            } else {
+              selectedValue = snapshot.data as T?;
+            }
+            final title = isMultipleItems
+                ? multipleSelectedValues!.join(', ')
+                : selectedValue?.toString();
+            final hasValue = isMultipleItems
+                ? multipleSelectedValues!.isNotEmpty
+                : selectedValue != null;
 
-                T? selectedValue;
-                if (!isMultipleItems) selectedValue = snapshot.data as T?;
+            final child =
+                widget.dropdownBuilder?.call(context, selectedValue) ??
+                widget.dropdownMultipleItemsBuilder?.call(
+                  context,
+                  multipleSelectedValues ?? <T>[],
+                ) ??
+                _buildDefaultField(context, title: title, hasValue: hasValue);
 
-                return GestureDetector(
-                  onTap: () {
-                    SelectDialog.showModal<T>(
-                      context,
-                      items: widget.items,
-                      label: widget.label,
-                      onFind: widget.onFind,
-                      multipleSelectedValues: multipleSelectedValues,
-                      okButtonBuilder: widget.okButtonBuilder,
-                      showSearchBox: widget.showSearchBox,
-                      itemBuilder: widget.dropdownItemBuilder,
-                      selectedValue: selectedValue,
-                      searchBoxDecoration: _effectiveSearchBoxDecoration,
-                      backgroundColor: widget.backgroundColor,
-                      // ignore: deprecated_member_use
-                      titleStyle: _effectiveTitleStyle(context),
-                      autofocus: widget.autofocus ?? false,
-                      constraints: widget.constraints,
-                      emptyBuilder: widget.emptyBuilder,
-                      errorBuilder: widget.errorBuilder,
-                      loadingBuilder: widget.loadingBuilder,
-                      searchBoxMaxLines: widget.searchBoxMaxLines ?? 1,
-                      searchBoxMinLines: widget.searchBoxMinLines ?? 1,
-                      onMultipleItemsChange: isMultipleItems
-                          ? (items) {
-                              _bloc.selected$.add(items);
-                              widget.onMultipleItemsChanged?.call(items);
-                            }
-                          : null,
-                      onChange: isMultipleItems
-                          ? null
-                          : (item) {
-                              _bloc.selected$.add(item);
-                              widget.onChanged?.call(item);
-                            },
-                    );
-                  },
-                  child:
-                      widget.dropdownBuilder?.call(context, selectedValue) ??
-                      widget.dropdownMultipleItemsBuilder?.call(
-                        context,
-                        multipleSelectedValues ?? [],
-                      ) ??
-                      Builder(
-                        builder: (context) {
-                          final title = isMultipleItems
-                              ? multipleSelectedValues?.join(', ').toString()
-                              : snapshot.data?.toString();
-                          final hasValue = isMultipleItems
-                              ? (multipleSelectedValues?.isNotEmpty ?? false)
-                              : snapshot.data != null;
-                          final showClearButton =
-                              hasValue && widget.showClearButton;
-                          final bgColor =
-                              widget.theme?.dropdownBackgroundColor ??
-                              Colors.white;
-                          final borderColor =
-                              widget.theme?.dropdownBorderColor ??
-                              Theme.of(context).dividerColor;
-                          final iconColor =
-                              widget.theme?.iconColor ?? Colors.black54;
-                          final selectedStyle =
-                              widget.theme?.selectedItemStyle ??
-                              (widget.theme?.fontFamily != null
-                                  ? TextStyle(
-                                      fontFamily: widget.theme!.fontFamily,
-                                    )
-                                  : null);
-                          return Container(
-                            padding: const EdgeInsets.fromLTRB(15, 5, 5, 5),
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: bgColor,
-                              borderRadius: BorderRadius.circular(4.0),
-                              border: Border.all(width: 1, color: borderColor),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: <Widget>[
-                                Expanded(
-                                  child: Text(
-                                    title ?? '',
-                                    overflow: TextOverflow.ellipsis,
-                                    style: selectedStyle,
-                                  ),
-                                ),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: Row(
-                                    children: <Widget>[
-                                      if (showClearButton)
-                                        GestureDetector(
-                                          onTap: _clearByUser,
-                                          child: Padding(
-                                            padding: const EdgeInsets.only(
-                                              right: 0,
-                                            ),
-                                            child: Icon(
-                                              Icons.clear,
-                                              size: 25,
-                                              color: iconColor,
-                                            ),
-                                          ),
-                                        ),
-                                      if (!showClearButton)
-                                        Icon(
-                                          Icons.arrow_drop_down,
-                                          size: 25,
-                                          color: iconColor,
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                );
-              },
-            ),
-            if (widget.validate != null || widget.validateMultipleItems != null)
-              ValidationMessageWidget(bloc: _bloc, theme: widget.theme),
-          ],
+            return Semantics(
+              button: true,
+              label: widget.label,
+              value: title,
+              hint: widget.semanticHint,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(4.0),
+                  onFocusChange: (focused) =>
+                      setState(() => _focused = focused),
+                  onTap: () => _openDialog(
+                    selectedValue: selectedValue,
+                    multipleSelectedValues: multipleSelectedValues,
+                  ),
+                  child: child,
+                ),
+              ),
+            );
+          },
         ),
+        if (widget.validate != null || widget.validateMultipleItems != null)
+          ValidationMessageWidget(bloc: _bloc, theme: widget.theme),
       ],
     );
   }

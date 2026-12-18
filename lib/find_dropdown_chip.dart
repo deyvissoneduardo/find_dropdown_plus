@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:select_dialog/select_dialog.dart';
 
 import 'find_dropdown.dart';
+import 'src/field_style.dart';
 
 /// Construtor customizado do Chip para cada item selecionado.
 typedef FindDropdownChipBuilderType<T> = Widget Function(
@@ -46,6 +47,12 @@ class FindDropdownChip<T> extends StatefulWidget {
   final FindDropdownThemeData? theme;
   final FindDropdownChipBuilderType<T>? chipBuilder;
 
+  /// Tooltip e rótulo de acessibilidade do botão limpar.
+  final String? clearButtonTooltip;
+
+  /// Dica anunciada por leitores de tela ao focar o campo.
+  final String? semanticHint;
+
   const FindDropdownChip({
     super.key,
     required FindDropdownChangedType<T?> onChanged,
@@ -72,6 +79,8 @@ class FindDropdownChip<T> extends StatefulWidget {
     this.labelVisible = true,
     this.theme,
     this.chipBuilder,
+    this.clearButtonTooltip,
+    this.semanticHint,
     // ignore: prefer_initializing_formals
   }) : onChanged = onChanged,
        validateMultipleItems = null,
@@ -104,6 +113,8 @@ class FindDropdownChip<T> extends StatefulWidget {
     this.labelVisible = true,
     this.theme,
     this.chipBuilder,
+    this.clearButtonTooltip,
+    this.semanticHint,
   }) : onChanged = null,
        validateMultipleItems = validate,
        multipleSelectedItems = selectedItems,
@@ -179,11 +190,14 @@ class FindDropdownChipState<T> extends State<FindDropdownChip<T>> {
         okButtonBuilder: widget.okButtonBuilder,
         labelVisible: widget.labelVisible,
         theme: widget.theme,
+        clearButtonTooltip: widget.clearButtonTooltip,
+        semanticHint: widget.semanticHint,
         dropdownBuilder: (context, selectedItems) => _MultiChipContainer<T>(
           theme: widget.theme,
           items: selectedItems,
           dropdownKey: _dropdownKey,
           showClearButton: widget.showClearButton,
+          clearButtonTooltip: widget.clearButtonTooltip,
           onMultipleItemsChanged: widget.onMultipleItemsChanged!,
           buildChip: _buildChip,
         ),
@@ -213,10 +227,13 @@ class FindDropdownChipState<T> extends State<FindDropdownChip<T>> {
       okButtonBuilder: widget.okButtonBuilder,
       labelVisible: widget.labelVisible,
       theme: widget.theme,
+      clearButtonTooltip: widget.clearButtonTooltip,
+      semanticHint: widget.semanticHint,
       dropdownBuilder: (context, selectedItem) => _SingleChipContainer<T>(
         theme: widget.theme,
         item: selectedItem,
         showClearButton: widget.showClearButton,
+        clearButtonTooltip: widget.clearButtonTooltip,
         onClear: () {
           _dropdownKey.currentState?.clear();
           widget.onChanged?.call(null);
@@ -232,6 +249,7 @@ class _SingleChipContainer<T> extends StatelessWidget {
     this.theme,
     this.item,
     this.showClearButton = false,
+    this.clearButtonTooltip,
     this.onClear,
     required this.buildChip,
   });
@@ -239,6 +257,7 @@ class _SingleChipContainer<T> extends StatelessWidget {
   final FindDropdownThemeData? theme;
   final T? item;
   final bool showClearButton;
+  final String? clearButtonTooltip;
   final VoidCallback? onClear;
   final Widget Function(
     BuildContext context,
@@ -250,19 +269,12 @@ class _SingleChipContainer<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = theme?.dropdownBackgroundColor ?? Colors.white;
-    final borderColor =
-        theme?.dropdownBorderColor ?? Theme.of(context).dividerColor;
-    final iconColor = theme?.iconColor ?? Colors.black54;
+    final style = FindDropdownFieldStyle.of(context, theme);
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(8, 6, 5, 6),
-      constraints: const BoxConstraints(minHeight: 40),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(4.0),
-        border: Border.all(width: 1, color: borderColor),
-      ),
+      padding: const EdgeInsets.fromLTRB(8, 4, 0, 4),
+      constraints: const BoxConstraints(minHeight: kFindDropdownMinHeight),
+      decoration: style.decoration(),
       child: Row(
         children: <Widget>[
           Expanded(
@@ -271,11 +283,13 @@ class _SingleChipContainer<T> extends StatelessWidget {
                 : const SizedBox.shrink(),
           ),
           if (showClearButton && item != null)
-            GestureDetector(
-              onTap: onClear,
-              child: Icon(Icons.clear, size: 25, color: iconColor),
-            ),
-          Icon(Icons.arrow_drop_down, size: 25, color: iconColor),
+            FindDropdownClearButton(
+              onPressed: onClear,
+              color: style.iconColor,
+              tooltip: clearButtonTooltip,
+            )
+          else
+            _ArrowIcon(color: style.iconColor),
         ],
       ),
     );
@@ -288,6 +302,7 @@ class _MultiChipContainer<T> extends StatelessWidget {
     required this.items,
     required this.dropdownKey,
     this.showClearButton = false,
+    this.clearButtonTooltip,
     required this.onMultipleItemsChanged,
     required this.buildChip,
   });
@@ -296,6 +311,7 @@ class _MultiChipContainer<T> extends StatelessWidget {
   final List<T> items;
   final GlobalKey<FindDropdownState<T>> dropdownKey;
   final bool showClearButton;
+  final String? clearButtonTooltip;
   final FindDropdownMultipleItemsChangedType<T> onMultipleItemsChanged;
   final Widget Function(
     BuildContext context,
@@ -307,19 +323,12 @@ class _MultiChipContainer<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = theme?.dropdownBackgroundColor ?? Colors.white;
-    final borderColor =
-        theme?.dropdownBorderColor ?? Theme.of(context).dividerColor;
-    final iconColor = theme?.iconColor ?? Colors.black54;
+    final style = FindDropdownFieldStyle.of(context, theme);
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(8, 6, 5, 6),
-      constraints: const BoxConstraints(minHeight: 40),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(4.0),
-        border: Border.all(width: 1, color: borderColor),
-      ),
+      padding: const EdgeInsets.fromLTRB(8, 4, 0, 4),
+      constraints: const BoxConstraints(minHeight: kFindDropdownMinHeight),
+      decoration: style.decoration(),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
@@ -339,19 +348,32 @@ class _MultiChipContainer<T> extends StatelessWidget {
                   ),
           ),
           if (showClearButton && items.isNotEmpty)
-            GestureDetector(
-              onTap: () {
+            FindDropdownClearButton(
+              onPressed: () {
                 dropdownKey.currentState?.setSelectedItem(<T>[]);
                 onMultipleItemsChanged(<T>[]);
               },
-              child: Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Icon(Icons.clear, size: 25, color: iconColor),
-              ),
-            ),
-          Icon(Icons.arrow_drop_down, size: 25, color: iconColor),
+              color: style.iconColor,
+              tooltip: clearButtonTooltip,
+            )
+          else
+            _ArrowIcon(color: style.iconColor),
         ],
       ),
+    );
+  }
+}
+
+class _ArrowIcon extends StatelessWidget {
+  const _ArrowIcon({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Icon(Icons.arrow_drop_down, size: 24, color: color),
     );
   }
 }

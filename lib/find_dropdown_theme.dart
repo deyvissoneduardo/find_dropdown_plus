@@ -31,22 +31,22 @@ class FindDropdownThemeData {
   });
 
   /// Cor de fundo do container do dropdown.
-  /// Padrão: [Colors.white]
+  /// Padrão: [ColorScheme.surface]
   final Color? dropdownBackgroundColor;
 
   /// Cor da borda do container.
-  /// Padrão: [ThemeData.dividerColor]
+  /// Padrão: [ColorScheme.outline]
   final Color? dropdownBorderColor;
 
   /// Cor dos ícones (clear e arrow_drop_down).
-  /// Padrão: [Colors.black54]
+  /// Padrão: [ColorScheme.onSurfaceVariant]
   final Color? iconColor;
 
   /// Estilo do texto do item selecionado exibido no container.
   final TextStyle? selectedItemStyle;
 
   /// Cor da mensagem de erro de validação.
-  /// Padrão: [Colors.red]
+  /// Padrão: [ColorScheme.error]
   final Color? validationErrorColor;
 
   /// Estilo completo da mensagem de validação.
