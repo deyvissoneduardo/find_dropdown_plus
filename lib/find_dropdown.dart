@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:select_dialog/select_dialog.dart';
 
@@ -167,6 +168,17 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
     setSelectedItem(newValue);
   }
 
+  /// Limpa a seleção a partir da interação do usuário (botão limpar) e
+  /// notifica o callback correspondente ao modo (single ou multiSelect).
+  void _clearByUser() {
+    clear();
+    if (isMultipleItems) {
+      widget.onMultipleItemsChanged?.call(<T>[]);
+    } else {
+      widget.onChanged?.call(null);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -180,6 +192,21 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
         seedValue: widget.selectedItem,
         validate: widget.validate,
       );
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant FindDropdown<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (isMultipleItems) {
+      if (!listEquals(
+        oldWidget.multipleSelectedItems,
+        widget.multipleSelectedItems,
+      )) {
+        _bloc.selected$.add(List<T>.of(widget.multipleSelectedItems ?? <T>[]));
+      }
+    } else if (oldWidget.selectedItem != widget.selectedItem) {
+      _bloc.selected$.add(widget.selectedItem);
     }
   }
 
@@ -242,7 +269,6 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
                 if (!isMultipleItems) selectedValue = snapshot.data as T?;
 
                 return GestureDetector(
-                  key: ValueKey(selectedValue),
                   onTap: () {
                     SelectDialog.showModal<T>(
                       context,
@@ -290,8 +316,11 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
                           final title = isMultipleItems
                               ? multipleSelectedValues?.join(', ').toString()
                               : snapshot.data?.toString();
+                          final hasValue = isMultipleItems
+                              ? (multipleSelectedValues?.isNotEmpty ?? false)
+                              : snapshot.data != null;
                           final showClearButton =
-                              snapshot.data != null && widget.showClearButton;
+                              hasValue && widget.showClearButton;
                           final bgColor =
                               widget.theme?.dropdownBackgroundColor ??
                               Colors.white;
@@ -331,10 +360,7 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
                                     children: <Widget>[
                                       if (showClearButton)
                                         GestureDetector(
-                                          onTap: () {
-                                            _bloc.selected$.add(null);
-                                            widget.onChanged?.call(null);
-                                          },
+                                          onTap: _clearByUser,
                                           child: Padding(
                                             padding: const EdgeInsets.only(
                                               right: 0,

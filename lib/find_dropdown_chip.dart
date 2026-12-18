@@ -217,7 +217,10 @@ class FindDropdownChipState<T> extends State<FindDropdownChip<T>> {
         theme: widget.theme,
         item: selectedItem,
         showClearButton: widget.showClearButton,
-        onClear: () => _dropdownKey.currentState?.clear(),
+        onClear: () {
+          _dropdownKey.currentState?.clear();
+          widget.onChanged?.call(null);
+        },
         buildChip: _buildChip,
       ),
     );
