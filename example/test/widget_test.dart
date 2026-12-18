@@ -16,8 +16,9 @@ void main() {
     expect(find.text('Países'), findsOneWidget);
   });
 
-  testWidgets('botões Limpar Países e Limpar Nome estão presentes',
-      (tester) async {
+  testWidgets('botões Limpar Países e Limpar Nome estão presentes', (
+    tester,
+  ) async {
     await tester.pumpWidget(const MyApp());
     await tester.pump();
 
@@ -25,8 +26,9 @@ void main() {
     expect(find.text('Limpar Nome'), findsOneWidget);
   });
 
-  testWidgets('item inicial Brasil está selecionado no dropdown de País',
-      (tester) async {
+  testWidgets('item inicial Brasil está selecionado no dropdown de País', (
+    tester,
+  ) async {
     await tester.pumpWidget(const MyApp());
     await tester.pump();
 

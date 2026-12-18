@@ -128,7 +128,9 @@ void main() {
       expect(find.text('Países'), findsOneWidget);
     });
 
-    testWidgets('exibe múltiplos Chips para itens selecionados', (tester) async {
+    testWidgets('exibe múltiplos Chips para itens selecionados', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(

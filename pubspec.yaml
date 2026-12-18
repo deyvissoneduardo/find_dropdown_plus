@@ -5,7 +5,8 @@ homepage: https://github.com/deyvissoneduardo/find_dropdown_plus
 repository: https://github.com/deyvissoneduardo/find_dropdown_plus
 
 environment:
-  sdk: ">=3.0.0 <4.0.0"
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   select_dialog: ^2.0.2
@@ -15,7 +16,7 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^5.0.0
+  flutter_lints: ^6.0.0
 
 flutter:
  uses-material-design: true

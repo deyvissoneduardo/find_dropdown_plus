@@ -73,10 +73,10 @@ class FindDropdownChip<T> extends StatefulWidget {
     this.theme,
     this.chipBuilder,
     // ignore: prefer_initializing_formals
-  })  : onChanged = onChanged,
-        validateMultipleItems = null,
-        multipleSelectedItems = null,
-        onMultipleItemsChanged = null;
+  }) : onChanged = onChanged,
+       validateMultipleItems = null,
+       multipleSelectedItems = null,
+       onMultipleItemsChanged = null;
 
   const FindDropdownChip.multiSelect({
     super.key,
@@ -104,12 +104,12 @@ class FindDropdownChip<T> extends StatefulWidget {
     this.labelVisible = true,
     this.theme,
     this.chipBuilder,
-  })  : onChanged = null,
-        validateMultipleItems = validate,
-        multipleSelectedItems = selectedItems,
-        onMultipleItemsChanged = onChanged,
-        selectedItem = null,
-        validate = null;
+  }) : onChanged = null,
+       validateMultipleItems = validate,
+       multipleSelectedItems = selectedItems,
+       onMultipleItemsChanged = onChanged,
+       selectedItem = null,
+       validate = null;
 
   @override
   FindDropdownChipState<T> createState() => FindDropdownChipState<T>();
@@ -136,7 +136,8 @@ class FindDropdownChipState<T> extends State<FindDropdownChip<T>> {
     if (widget.chipBuilder != null) {
       return widget.chipBuilder!(context, item, onDeleted);
     }
-    final labelStyle = themeData?.selectedItemStyle ??
+    final labelStyle =
+        themeData?.selectedItemStyle ??
         (themeData?.fontFamily != null
             ? TextStyle(fontFamily: themeData!.fontFamily)
             : null);
@@ -241,7 +242,8 @@ class _SingleChipContainer<T> extends StatelessWidget {
     T item,
     VoidCallback? onDeleted,
     FindDropdownThemeData? themeData,
-  ) buildChip;
+  )
+  buildChip;
 
   @override
   Widget build(BuildContext context) {
@@ -297,7 +299,8 @@ class _MultiChipContainer<T> extends StatelessWidget {
     T item,
     VoidCallback? onDeleted,
     FindDropdownThemeData? themeData,
-  ) buildChip;
+  )
+  buildChip;
 
   @override
   Widget build(BuildContext context) {
@@ -324,17 +327,11 @@ class _MultiChipContainer<T> extends StatelessWidget {
                     spacing: 6,
                     runSpacing: 6,
                     children: items.map((item) {
-                      return buildChip(
-                        context,
-                        item,
-                        () {
-                          final newList =
-                              items.where((x) => x != item).toList();
-                          dropdownKey.currentState?.setSelectedItem(newList);
-                          onMultipleItemsChanged(newList);
-                        },
-                        theme,
-                      );
+                      return buildChip(context, item, () {
+                        final newList = items.where((x) => x != item).toList();
+                        dropdownKey.currentState?.setSelectedItem(newList);
+                        onMultipleItemsChanged(newList);
+                      }, theme);
                     }).toList(),
                   ),
           ),

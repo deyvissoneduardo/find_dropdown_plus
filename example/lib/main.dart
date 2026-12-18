@@ -1,7 +1,7 @@
 import 'dart:developer';
 
 import 'package:dio/dio.dart';
-import 'package:find_dropdown/find_dropdown.dart';
+import 'package:find_dropdown_plus/find_dropdown.dart';
 import 'package:flutter/material.dart';
 
 import 'user_model.dart';
@@ -108,12 +108,7 @@ class _MyHomePageState extends State<MyHomePage> {
             FindDropdownChip<String>(
               key: chipSingleKey,
               label: 'País (Chip)',
-              items: const [
-                'Brasil',
-                'Itália',
-                'Estados Unidos',
-                'Canadá',
-              ],
+              items: const ['Brasil', 'Itália', 'Estados Unidos', 'Canadá'],
               selectedItem: 'Itália',
               onChanged: (item) => log('Chip país: $item'),
               showSearchBox: false,
@@ -173,26 +168,26 @@ class _MyHomePageState extends State<MyHomePage> {
               },
               dropdownItemBuilder:
                   (BuildContext context, UserModel item, bool isSelected) {
-                return Container(
-                  decoration: !isSelected
-                      ? null
-                      : BoxDecoration(
-                          border: Border.all(
-                            color: Theme.of(context).primaryColor,
-                          ),
-                          borderRadius: BorderRadius.circular(5),
-                          color: Colors.white,
+                    return Container(
+                      decoration: !isSelected
+                          ? null
+                          : BoxDecoration(
+                              border: Border.all(
+                                color: Theme.of(context).primaryColor,
+                              ),
+                              borderRadius: BorderRadius.circular(5),
+                              color: Colors.white,
+                            ),
+                      child: ListTile(
+                        selected: isSelected,
+                        title: Text(item.name),
+                        subtitle: Text(item.createdAt.toString()),
+                        leading: CircleAvatar(
+                          backgroundImage: NetworkImage(item.avatar),
                         ),
-                  child: ListTile(
-                    selected: isSelected,
-                    title: Text(item.name),
-                    subtitle: Text(item.createdAt.toString()),
-                    leading: CircleAvatar(
-                      backgroundImage: NetworkImage(item.avatar),
-                    ),
-                  ),
-                );
-              },
+                      ),
+                    );
+                  },
             ),
             const SizedBox(height: 25),
             Row(

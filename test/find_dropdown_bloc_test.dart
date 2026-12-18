@@ -33,16 +33,19 @@ void main() {
       expect(bloc.textController, isA<TextEditingController>());
     });
 
-    test('validateMessageOut emite mensagem de erro quando valor é null', () async {
-      final bloc = FindDropdownBloc<String>(
-        validate: (v) => v == null ? 'Obrigatório' : null,
-      );
-      addTearDown(bloc.dispose);
+    test(
+      'validateMessageOut emite mensagem de erro quando valor é null',
+      () async {
+        final bloc = FindDropdownBloc<String>(
+          validate: (v) => v == null ? 'Obrigatório' : null,
+        );
+        addTearDown(bloc.dispose);
 
-      bloc.selected$.add(null);
-      final message = await bloc.validateMessageOut.first;
-      expect(message, 'Obrigatório');
-    });
+        bloc.selected$.add(null);
+        final message = await bloc.validateMessageOut.first;
+        expect(message, 'Obrigatório');
+      },
+    );
 
     test('validateMessageOut emite null quando valor é válido', () async {
       final bloc = FindDropdownBloc<String>(

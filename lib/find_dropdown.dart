@@ -102,14 +102,14 @@ class FindDropdown<T> extends StatefulWidget {
     this.theme,
     @Deprecated("Use 'hintText' property from searchBoxDecoration")
     this.searchHint,
-  })  : dropdownMultipleItemsBuilder = dropdownBuilder,
-        multipleSelectedItems = selectedItems,
-        onMultipleItemsChanged = onChanged,
-        validateMultipleItems = validate,
-        validate = null,
-        dropdownBuilder = null,
-        selectedItem = null,
-        onChanged = null;
+  }) : dropdownMultipleItemsBuilder = dropdownBuilder,
+       multipleSelectedItems = selectedItems,
+       onMultipleItemsChanged = onChanged,
+       validateMultipleItems = validate,
+       validate = null,
+       dropdownBuilder = null,
+       selectedItem = null,
+       onChanged = null;
 
   const FindDropdown({
     super.key,
@@ -140,11 +140,11 @@ class FindDropdown<T> extends StatefulWidget {
     @Deprecated("Use 'hintText' property from searchBoxDecoration")
     this.searchHint,
     // ignore: prefer_initializing_formals
-  })  : onChanged = onChanged,
-        validateMultipleItems = null,
-        dropdownMultipleItemsBuilder = null,
-        multipleSelectedItems = null,
-        onMultipleItemsChanged = null;
+  }) : onChanged = onChanged,
+       validateMultipleItems = null,
+       dropdownMultipleItemsBuilder = null,
+       multipleSelectedItems = null,
+       onMultipleItemsChanged = null;
 
   @override
   FindDropdownState<T> createState() => FindDropdownState<T>();
@@ -210,8 +210,9 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
     final base = widget.titleStyle;
     final fontFamily = widget.theme?.fontFamily;
     if (fontFamily != null) {
-      return (base ?? Theme.of(context).textTheme.titleMedium)
-          ?.copyWith(fontFamily: fontFamily);
+      return (base ?? Theme.of(context).textTheme.titleMedium)?.copyWith(
+        fontFamily: fontFamily,
+      );
     }
     return base;
   }
@@ -223,10 +224,7 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         if (widget.label != null && widget.labelVisible)
-          Text(
-            widget.label!,
-            style: _effectiveLabelStyle(context),
-          ),
+          Text(widget.label!, style: _effectiveLabelStyle(context)),
         if (widget.label != null) const SizedBox(height: 5),
         Column(
           mainAxisSize: MainAxisSize.min,
@@ -281,9 +279,12 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
                             },
                     );
                   },
-                  child: widget.dropdownBuilder?.call(context, selectedValue) ??
-                      widget.dropdownMultipleItemsBuilder
-                          ?.call(context, multipleSelectedValues ?? []) ??
+                  child:
+                      widget.dropdownBuilder?.call(context, selectedValue) ??
+                      widget.dropdownMultipleItemsBuilder?.call(
+                        context,
+                        multipleSelectedValues ?? [],
+                      ) ??
                       Builder(
                         builder: (context) {
                           final title = isMultipleItems
@@ -293,29 +294,26 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
                               snapshot.data != null && widget.showClearButton;
                           final bgColor =
                               widget.theme?.dropdownBackgroundColor ??
-                                  Colors.white;
+                              Colors.white;
                           final borderColor =
                               widget.theme?.dropdownBorderColor ??
-                                  Theme.of(context).dividerColor;
+                              Theme.of(context).dividerColor;
                           final iconColor =
                               widget.theme?.iconColor ?? Colors.black54;
                           final selectedStyle =
                               widget.theme?.selectedItemStyle ??
-                                  (widget.theme?.fontFamily != null
-                                      ? TextStyle(
-                                          fontFamily: widget.theme!.fontFamily,
-                                        )
-                                      : null);
+                              (widget.theme?.fontFamily != null
+                                  ? TextStyle(
+                                      fontFamily: widget.theme!.fontFamily,
+                                    )
+                                  : null);
                           return Container(
                             padding: const EdgeInsets.fromLTRB(15, 5, 5, 5),
                             height: 40,
                             decoration: BoxDecoration(
                               color: bgColor,
                               borderRadius: BorderRadius.circular(4.0),
-                              border: Border.all(
-                                width: 1,
-                                color: borderColor,
-                              ),
+                              border: Border.all(width: 1, color: borderColor),
                             ),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -366,10 +364,7 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
               },
             ),
             if (widget.validate != null || widget.validateMultipleItems != null)
-              ValidationMessageWidget(
-                bloc: _bloc,
-                theme: widget.theme,
-              ),
+              ValidationMessageWidget(bloc: _bloc, theme: widget.theme),
           ],
         ),
       ],
