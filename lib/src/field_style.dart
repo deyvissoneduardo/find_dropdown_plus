@@ -82,18 +82,18 @@ class FindDropdownClearButton extends StatelessWidget {
     super.key,
     required this.onPressed,
     required this.color,
-    this.tooltip,
+    required this.tooltip,
   });
 
   final VoidCallback? onPressed;
   final Color color;
-  final String? tooltip;
+  final String tooltip;
 
   @override
   Widget build(BuildContext context) {
     return IconButton(
       onPressed: onPressed,
-      tooltip: tooltip ?? 'Limpar seleção',
+      tooltip: tooltip,
       icon: const Icon(Icons.clear),
       iconSize: 22,
       color: color,

@@ -78,6 +78,7 @@ class _MyHomePageState extends State<MyHomePage> {
                 items: const ['Brasil', 'Itália', 'Estados Unidos', 'Canadá'],
                 label: 'Países',
                 selectedItems: const ['Brasil'],
+                showSelectAll: true,
                 onChanged: (selectedItems) => log('countries: $selectedItems'),
                 showSearchBox: false,
                 labelStyle: const TextStyle(color: Colors.blue),
@@ -138,6 +139,9 @@ class _MyHomePageState extends State<MyHomePage> {
                 key: nameKey,
                 label: 'Nome',
                 hintText: 'Busque um usuário',
+                presentation: FindDropdownPresentation.bottomSheet,
+                itemAsString: (UserModel user) => user.name,
+                compareFn: (UserModel a, UserModel b) => a.id == b.id,
                 onFind: getData,
                 validate: (UserModel? item) =>
                     item == null ? 'Selecione um usuário' : null,

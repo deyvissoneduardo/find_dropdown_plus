@@ -9,7 +9,9 @@ Simples e robusto FindDropdown com recurso de busca entre os itens, possibilitan
 <img src="https://github.com/davidsdearaujo/find_dropdown/blob/master/screenshots/GIF_Simple.gif?raw=true" width="49.5%" /> <img src="https://github.com/davidsdearaujo/find_dropdown/blob/master/screenshots/GIF_Custom_Layout.gif?raw=true" width="49.5%" />
 
 ## Versões
-**Flutter 3.41.x / Dart 3.x**: 1.0.2 ou superior
+**Flutter 3.50+ / Dart 3.14+**: 2.0.0 ou superior
+
+**Flutter 3.41.x / Dart 3.x**: 1.0.2
 
 **Null Safety (Dart 2.x)**: 1.0.0 – 1.0.1
 
@@ -19,14 +21,16 @@ Simples e robusto FindDropdown com recurso de busca entre os itens, possibilitan
 
 ## pubspec.yaml
 ```yaml
-find_dropdown: ^1.0.2
+find_dropdown_plus: ^2.0.0
 ```
 
-> Requer `sdk: ">=3.0.0 <4.0.0"` e Flutter 3.41.x+.
+> Requer Dart `^3.14.0` e Flutter `>=3.50.0`.
+>
+> Vindo da 1.x? Veja [Migração para a 2.0](#migração-da-1x-para-a-20).
 
 ## Import
 ```dart
-import 'package:find_dropdown/find_dropdown.dart';
+import 'package:find_dropdown_plus/find_dropdown.dart';
 ```
 
 ## Implementação simples
@@ -87,6 +91,29 @@ FindDropdown<String>(
     return null; // null significa sem erro
   },
 );
+```
+
+### Uso dentro de um `Form`
+O `FindDropdown` é um `FormField`: participa de `Form.validate()`, `Form.save()` e `Form.reset()`.
+
+```dart
+final formKey = GlobalKey<FormState>();
+
+Form(
+  key: formKey,
+  child: FindDropdown<String>(
+    items: const ["Brasil", "Itália"],
+    label: "País",
+    hintText: "Selecione um país",
+    onChanged: (item) {},
+    validate: (item) => item == null ? "Campo obrigatório" : null,
+    onSaved: (item) => log('salvo: $item'),
+    // Padrão: onUserInteraction. Use disabled para validar só ao enviar.
+    autovalidateMode: AutovalidateMode.onUserInteraction,
+  ),
+);
+
+if (formKey.currentState!.validate()) formKey.currentState!.save();
 ```
 
 ## Implementação com endpoint (utilizando o [package Dio](https://pub.dev/packages/dio))
@@ -193,30 +220,55 @@ Para **customizar os itens**, temos a propriedade `dropdownItemBuilder`, que rec
 - `T item`: Item atual, onde **T** é o tipo passado no construtor do FindDropdown.
 - `bool isSelected`: Boolean que informa se o item atual está selecionado.
 
-# Atenção
-Para usar um modelo como item no dropdown, é necessário implementar os métodos **toString**, **equals** e **hashcode**, conforme mostrado abaixo:
+## Objetos como itens
+Use `itemAsString` para escolher o texto exibido (campo, lista e busca) e `compareFn` para dizer quando dois objetos são o mesmo valor. Assim o seu modelo não precisa sobrescrever `toString`, `==` nem `hashCode`.
 
 ```dart
-class UserModel {
-  final String id;
-  final DateTime? createdAt;
-  final String name;
-  final String avatar;
-
-  UserModel({
-    required this.id,
-    required this.createdAt,
-    required this.name,
-    required this.avatar,
-  });
-
-  @override
-  String toString() => name;
-
-  @override
-  bool operator ==(Object other) => other is UserModel && other.id == id;
-
-  @override
-  int get hashCode => id.hashCode ^ name.hashCode ^ createdAt.hashCode;
-}
+FindDropdown<UserModel>(
+  label: "Nome",
+  onFind: getData,
+  itemAsString: (user) => user.name,
+  compareFn: (a, b) => a.id == b.id,
+  onChanged: (user) {},
+);
 ```
+
+## Busca, apresentação e textos
+| Propriedade | Padrão | Descrição |
+|---|---|---|
+| `hintText` | – | Texto exibido no campo quando nada está selecionado |
+| `enabled` | `true` | Desabilita o campo |
+| `filterFn` | contém, ignorando maiúsculas e acentos | Filtro local customizado `(item, query) => bool` |
+| `searchDebounce` | `300ms` | Espera após a última tecla antes de chamar `onFind` |
+| `presentation` | `FindDropdownPresentation.dialog` | Ou `bottomSheet`, mais confortável no celular |
+| `showSelectAll` | `false` | Opção "Selecionar todos" (somente multiSelect) |
+| `labels` | textos em português | `FindDropdownLabels` com dica da busca, estados vazio/erro, botões e contador de selecionados |
+| `clearButtonTooltip` / `semanticHint` | – | Textos de acessibilidade |
+
+```dart
+FindDropdown<String>.multiSelect(
+  items: const ["Flutter", "Dart"],
+  showSelectAll: true,
+  presentation: FindDropdownPresentation.bottomSheet,
+  labels: FindDropdownLabels(
+    searchHint: 'Pesquisar',
+    selectedCount: (n) => '$n escolhidos',
+  ),
+  onChanged: (items) {},
+);
+```
+
+## Acessibilidade
+- O campo é anunciado por leitores de tela como botão com rótulo e valor, recebe foco pelo teclado e abre com Enter/Espaço.
+- Botão limpar com tooltip e área de toque de 48dp; altura mínima do campo de 48dp (sem cortes com fonte do sistema ampliada).
+- Cores padrão vêm do `ColorScheme` do app (funciona no modo escuro).
+- Erros de validação são anunciados assim que aparecem (live region).
+
+## Migração da 1.x para a 2.0
+- Requer Flutter 3.50+ / Dart 3.14+.
+- A dependência `select_dialog` foi substituída por um diálogo próprio. `ErrorBuilderType` e `ButtonBuilderType` agora são exportados por este pacote.
+- O `searchHint` (deprecated) foi removido: use `searchBoxDecoration: InputDecoration(hintText: ...)` ou `labels: FindDropdownLabels(searchHint: ...)`.
+- `FindDropdownBloc`, `ValidationMessageWidget` e a pasta interna `rxdart` foram removidos.
+- A validação segue o `autovalidateMode` (padrão `onUserInteraction`): um valor **inicial** inválido não mostra erro até o usuário interagir ou `validate()` ser chamado. Use `AutovalidateMode.always` para o comportamento antigo.
+- No multiSelect, o diálogo agora tem botões Cancelar/Confirmar e contador de selecionados. O `okButtonBuilder` continua substituindo o botão de confirmar.
+- Textos padrão em português; use `labels` para traduzir.

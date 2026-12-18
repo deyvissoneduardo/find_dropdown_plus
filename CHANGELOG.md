@@ -1,3 +1,30 @@
+# [2.0.0] - 2026.12.18
+## Quebras de compatibilidade
+- Requer Flutter 3.50+ e Dart 3.14+
+- Dependência `select_dialog` removida e substituída por diálogo próprio; `ErrorBuilderType` e `ButtonBuilderType` agora são exportados por este pacote
+- `searchHint` (deprecated) removido
+- `FindDropdownBloc`, `ValidationMessageWidget` e a pasta interna `rxdart` removidos
+- Validação segue `autovalidateMode` (padrão `onUserInteraction`): valor inicial inválido não exibe erro até interação ou `validate()`
+- Diálogo do multiSelect agora tem Cancelar/Confirmar e contador de selecionados
+
+## Novidades
+- Integração com `Form` (`FormField`): `Form.validate()`, `Form.save()`, `Form.reset()`, `onSaved` e `autovalidateMode`
+- `hintText`, `enabled`, `itemAsString`, `compareFn`, `filterFn`, `searchDebounce`, `presentation` (diálogo ou bottom sheet), `showSelectAll` e `labels`
+- Busca local ignora maiúsculas e acentos
+- Respostas antigas do `onFind` são descartadas quando uma busca mais nova termina antes
+- O `label` passa a aparecer como título do diálogo (antes era ignorado)
+- `FindDropdownState` expõe `validate()` e `errorText`
+
+## Acessibilidade
+- Campo anunciado como botão com rótulo e valor, focável e acionável por teclado
+- Botão limpar com tooltip e área de toque de 48dp; altura mínima de 48dp
+- Cores padrão do `ColorScheme` (modo escuro) e erro anunciado como live region
+- Novos parâmetros `clearButtonTooltip` e `semanticHint`
+
+## Correções
+- Mudanças em `selectedItem`/`selectedItems` vindas do pai agora são refletidas
+- Botão limpar no multiSelect: só aparece com itens e notifica o callback correto
+
 # [1.0.2] - 2026.02.19
 ## FindDropdownChip — exibição em Chip
 - Novo widget `FindDropdownChip` que exibe item(ns) selecionado(s) como Chip do Material

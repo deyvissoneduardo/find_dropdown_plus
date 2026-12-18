@@ -1,12 +1,21 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:select_dialog/select_dialog.dart';
 
 import 'find_dropdown_theme.dart';
 import 'src/field_style.dart';
+import 'src/find_dropdown_dialog.dart';
 
 export 'find_dropdown_chip.dart';
 export 'find_dropdown_theme.dart';
+export 'src/find_dropdown_dialog.dart'
+    show
+        ButtonBuilderType,
+        ErrorBuilderType,
+        FindDropdownCompareFn,
+        FindDropdownFilterFn,
+        FindDropdownItemAsString,
+        FindDropdownLabels,
+        FindDropdownPresentation;
 
 typedef FindDropdownFindType<T> = Future<List<T>> Function(String text);
 typedef FindDropdownChangedType<T> = void Function(T? selectedItem);
@@ -58,9 +67,6 @@ class FindDropdown<T> extends StatefulWidget {
   final int? searchBoxMinLines;
   final ButtonBuilderType? okButtonBuilder;
 
-  @Deprecated("Use 'hintText' property from searchBoxDecoration")
-  final String? searchHint;
-
   ///![image](https://user-images.githubusercontent.com/16373553/80187339-db365f00-85e5-11ea-81ad-df17d7e7034e.png)
   final bool showSearchBox;
 
@@ -80,7 +86,7 @@ class FindDropdown<T> extends StatefulWidget {
   final FindDropdownThemeData? theme;
 
   /// Tooltip e rótulo de acessibilidade do botão limpar.
-  /// Padrão: `'Limpar seleção'`.
+  /// Padrão: [FindDropdownLabels.clearSelection].
   final String? clearButtonTooltip;
 
   /// Dica anunciada por leitores de tela ao focar o campo
@@ -106,6 +112,31 @@ class FindDropdown<T> extends StatefulWidget {
 
   /// Chamado por `Form.save()` com os itens atuais (modo multiSelect).
   final FindDropdownMultipleItemsChangedType<T>? onMultipleItemsSaved;
+
+  /// Converte o item em texto para exibição no campo, na lista e na busca.
+  /// Padrão: `item.toString()`.
+  final FindDropdownItemAsString<T>? itemAsString;
+
+  /// Define quando dois itens são o mesmo valor. Use quando os objetos não
+  /// sobrescrevem `==` (ex.: `(a, b) => a.id == b.id`). Padrão: `==`.
+  final FindDropdownCompareFn<T>? compareFn;
+
+  /// Filtro customizado da busca local. Padrão: contém o texto digitado,
+  /// ignorando maiúsculas e acentos.
+  final FindDropdownFilterFn<T>? filterFn;
+
+  /// Espera após a última tecla antes de chamar [onFind].
+  /// Padrão: 300ms.
+  final Duration searchDebounce;
+
+  /// Exibe a lista como diálogo (padrão) ou bottom sheet.
+  final FindDropdownPresentation presentation;
+
+  /// Exibe a opção "Selecionar todos" no modo multiSelect.
+  final bool showSelectAll;
+
+  /// Textos do componente (busca, vazio, erro, botões...).
+  final FindDropdownLabels labels;
 
   const FindDropdown.multiSelect({
     super.key,
@@ -139,8 +170,13 @@ class FindDropdown<T> extends StatefulWidget {
     this.enabled = true,
     this.autovalidateMode = AutovalidateMode.onUserInteraction,
     FindDropdownMultipleItemsChangedType<T>? onSaved,
-    @Deprecated("Use 'hintText' property from searchBoxDecoration")
-    this.searchHint,
+    this.showSelectAll = false,
+    this.itemAsString,
+    this.compareFn,
+    this.filterFn,
+    this.searchDebounce = const Duration(milliseconds: 300),
+    this.presentation = FindDropdownPresentation.dialog,
+    this.labels = const FindDropdownLabels(),
   }) : dropdownMultipleItemsBuilder = dropdownBuilder,
        multipleSelectedItems = selectedItems,
        onMultipleItemsChanged = onChanged,
@@ -184,10 +220,15 @@ class FindDropdown<T> extends StatefulWidget {
     this.enabled = true,
     this.autovalidateMode = AutovalidateMode.onUserInteraction,
     this.onSaved,
-    @Deprecated("Use 'hintText' property from searchBoxDecoration")
-    this.searchHint,
+    this.itemAsString,
+    this.compareFn,
+    this.filterFn,
+    this.searchDebounce = const Duration(milliseconds: 300),
+    this.presentation = FindDropdownPresentation.dialog,
+    this.labels = const FindDropdownLabels(),
     // ignore: prefer_initializing_formals
   }) : onChanged = onChanged,
+       showSelectAll = false,
        validateMultipleItems = null,
        dropdownMultipleItemsBuilder = null,
        multipleSelectedItems = null,
@@ -271,13 +312,8 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
     }
   }
 
-  InputDecoration? get _effectiveSearchBoxDecoration {
-    if (widget.searchBoxDecoration != null) return widget.searchBoxDecoration;
-    if (widget.searchHint != null) {
-      return InputDecoration(hintText: widget.searchHint);
-    }
-    return null;
-  }
+  String _asString(T item) =>
+      widget.itemAsString?.call(item) ?? item.toString();
 
   TextStyle? _effectiveLabelStyle(BuildContext context) {
     final base = widget.labelStyle ?? Theme.of(context).textTheme.titleMedium;
@@ -292,50 +328,54 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
     final base = widget.titleStyle;
     final fontFamily = widget.theme?.fontFamily;
     if (fontFamily != null) {
-      return (base ?? Theme.of(context).textTheme.titleMedium)?.copyWith(
+      return (base ?? Theme.of(context).textTheme.titleLarge)?.copyWith(
         fontFamily: fontFamily,
       );
     }
     return base;
   }
 
-  void _openDialog(FormFieldState<Object?> field) {
+  Future<void> _openDialog(FormFieldState<Object?> field) async {
     final value = field.value;
-    SelectDialog.showModal<T>(
+    final result = await showFindDropdownDialog<T>(
       context,
-      items: widget.items,
-      label: widget.label,
-      onFind: widget.onFind,
-      multipleSelectedValues: isMultipleItems ? value as List<T>? : null,
-      okButtonBuilder: widget.okButtonBuilder,
-      showSearchBox: widget.showSearchBox,
-      itemBuilder: widget.dropdownItemBuilder,
-      selectedValue: isMultipleItems ? null : value as T?,
-      searchBoxDecoration: _effectiveSearchBoxDecoration,
-      backgroundColor: widget.backgroundColor,
-      // ignore: deprecated_member_use
-      titleStyle: _effectiveTitleStyle(context),
-      autofocus: widget.autofocus ?? false,
-      constraints: widget.constraints,
-      emptyBuilder: widget.emptyBuilder,
-      errorBuilder: widget.errorBuilder,
-      loadingBuilder: widget.loadingBuilder,
-      searchBoxMaxLines: widget.searchBoxMaxLines ?? 1,
-      searchBoxMinLines: widget.searchBoxMinLines ?? 1,
-      onMultipleItemsChange: isMultipleItems
-          ? (items) {
-              final copy = List<T>.of(items);
-              field.didChange(copy);
-              widget.onMultipleItemsChanged?.call(copy);
-            }
-          : null,
-      onChange: isMultipleItems
-          ? null
-          : (item) {
-              field.didChange(item);
-              widget.onChanged?.call(item);
-            },
+      presentation: widget.presentation,
+      config: FindDropdownDialogConfig<T>(
+        isMultiple: isMultipleItems,
+        items: widget.items,
+        onFind: widget.onFind,
+        selectedValue: isMultipleItems ? null : value as T?,
+        selectedValues: isMultipleItems ? value as List<T>? ?? <T>[] : <T>[],
+        itemAsString: _asString,
+        compareFn: widget.compareFn,
+        filterFn: widget.filterFn,
+        title: widget.label,
+        titleStyle: _effectiveTitleStyle(context),
+        itemBuilder: widget.dropdownItemBuilder,
+        showSearchBox: widget.showSearchBox,
+        searchBoxDecoration: widget.searchBoxDecoration,
+        searchBoxMinLines: widget.searchBoxMinLines ?? 1,
+        searchBoxMaxLines: widget.searchBoxMaxLines ?? 1,
+        autofocus: widget.autofocus ?? false,
+        backgroundColor: widget.backgroundColor,
+        constraints: widget.constraints,
+        emptyBuilder: widget.emptyBuilder,
+        loadingBuilder: widget.loadingBuilder,
+        errorBuilder: widget.errorBuilder,
+        okButtonBuilder: widget.okButtonBuilder,
+        showSelectAll: widget.showSelectAll,
+        searchDebounce: widget.searchDebounce,
+        labels: widget.labels,
+      ),
     );
+    if (result == null || !mounted) return;
+    if (isMultipleItems) {
+      field.didChange(result.values);
+      widget.onMultipleItemsChanged?.call(result.values);
+    } else {
+      field.didChange(result.value);
+      widget.onChanged?.call(result.value);
+    }
   }
 
   Widget _buildDefaultField(
@@ -382,7 +422,8 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
             FindDropdownClearButton(
               onPressed: _clearByUser,
               color: iconColor,
-              tooltip: widget.clearButtonTooltip,
+              tooltip:
+                  widget.clearButtonTooltip ?? widget.labels.clearSelection,
             )
           else
             Padding(
@@ -404,8 +445,8 @@ class FindDropdownState<T> extends State<FindDropdown<T>> {
       selectedValue = field.value as T?;
     }
     final title = isMultipleItems
-        ? multipleSelectedValues!.join(', ')
-        : selectedValue?.toString();
+        ? multipleSelectedValues!.map(_asString).join(', ')
+        : (selectedValue == null ? null : _asString(selectedValue));
     final hasValue = isMultipleItems
         ? multipleSelectedValues!.isNotEmpty
         : selectedValue != null;

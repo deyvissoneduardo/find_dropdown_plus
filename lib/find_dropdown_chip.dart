@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:select_dialog/select_dialog.dart';
 
 import 'find_dropdown.dart';
 import 'src/field_style.dart';
@@ -69,6 +68,27 @@ class FindDropdownChip<T> extends StatefulWidget {
   /// Chamado por `Form.save()` (modo multiSelect).
   final FindDropdownMultipleItemsChangedType<T>? onMultipleItemsSaved;
 
+  /// Veja [FindDropdown.itemAsString].
+  final FindDropdownItemAsString<T>? itemAsString;
+
+  /// Veja [FindDropdown.compareFn].
+  final FindDropdownCompareFn<T>? compareFn;
+
+  /// Veja [FindDropdown.filterFn].
+  final FindDropdownFilterFn<T>? filterFn;
+
+  /// Veja [FindDropdown.searchDebounce].
+  final Duration searchDebounce;
+
+  /// Veja [FindDropdown.presentation].
+  final FindDropdownPresentation presentation;
+
+  /// Veja [FindDropdown.showSelectAll].
+  final bool showSelectAll;
+
+  /// Veja [FindDropdown.labels].
+  final FindDropdownLabels labels;
+
   const FindDropdownChip({
     super.key,
     required FindDropdownChangedType<T?> onChanged,
@@ -101,8 +121,15 @@ class FindDropdownChip<T> extends StatefulWidget {
     this.enabled = true,
     this.autovalidateMode = AutovalidateMode.onUserInteraction,
     this.onSaved,
+    this.itemAsString,
+    this.compareFn,
+    this.filterFn,
+    this.searchDebounce = const Duration(milliseconds: 300),
+    this.presentation = FindDropdownPresentation.dialog,
+    this.labels = const FindDropdownLabels(),
     // ignore: prefer_initializing_formals
   }) : onChanged = onChanged,
+       showSelectAll = false,
        onMultipleItemsSaved = null,
        validateMultipleItems = null,
        multipleSelectedItems = null,
@@ -140,6 +167,13 @@ class FindDropdownChip<T> extends StatefulWidget {
     this.enabled = true,
     this.autovalidateMode = AutovalidateMode.onUserInteraction,
     FindDropdownMultipleItemsChangedType<T>? onSaved,
+    this.showSelectAll = false,
+    this.itemAsString,
+    this.compareFn,
+    this.filterFn,
+    this.searchDebounce = const Duration(milliseconds: 300),
+    this.presentation = FindDropdownPresentation.dialog,
+    this.labels = const FindDropdownLabels(),
   }) : onChanged = null,
        onSaved = null,
        onMultipleItemsSaved = onSaved,
@@ -181,7 +215,7 @@ class FindDropdownChipState<T> extends State<FindDropdownChip<T>> {
             : null);
     return Chip(
       label: Text(
-        item.toString(),
+        widget.itemAsString?.call(item) ?? item.toString(),
         overflow: TextOverflow.ellipsis,
         style: labelStyle,
       ),
@@ -223,6 +257,13 @@ class FindDropdownChipState<T> extends State<FindDropdownChip<T>> {
         enabled: widget.enabled,
         autovalidateMode: widget.autovalidateMode,
         onSaved: widget.onMultipleItemsSaved,
+        showSelectAll: widget.showSelectAll,
+        itemAsString: widget.itemAsString,
+        compareFn: widget.compareFn,
+        filterFn: widget.filterFn,
+        searchDebounce: widget.searchDebounce,
+        presentation: widget.presentation,
+        labels: widget.labels,
         dropdownBuilder: (context, selectedItems) => _MultiChipContainer<T>(
           theme: widget.theme,
           items: selectedItems,
@@ -231,7 +272,9 @@ class FindDropdownChipState<T> extends State<FindDropdownChip<T>> {
           hintText: widget.hintText,
           enabled: widget.enabled,
           hasError: _dropdownKey.currentState?.errorText != null,
-          clearButtonTooltip: widget.clearButtonTooltip,
+          clearButtonTooltip:
+              widget.clearButtonTooltip ?? widget.labels.clearSelection,
+          compareFn: widget.compareFn,
           onMultipleItemsChanged: widget.onMultipleItemsChanged!,
           buildChip: _buildChip,
         ),
@@ -267,6 +310,12 @@ class FindDropdownChipState<T> extends State<FindDropdownChip<T>> {
       enabled: widget.enabled,
       autovalidateMode: widget.autovalidateMode,
       onSaved: widget.onSaved,
+      itemAsString: widget.itemAsString,
+      compareFn: widget.compareFn,
+      filterFn: widget.filterFn,
+      searchDebounce: widget.searchDebounce,
+      presentation: widget.presentation,
+      labels: widget.labels,
       dropdownBuilder: (context, selectedItem) => _SingleChipContainer<T>(
         theme: widget.theme,
         item: selectedItem,
@@ -274,7 +323,8 @@ class FindDropdownChipState<T> extends State<FindDropdownChip<T>> {
         hintText: widget.hintText,
         enabled: widget.enabled,
         hasError: _dropdownKey.currentState?.errorText != null,
-        clearButtonTooltip: widget.clearButtonTooltip,
+        clearButtonTooltip:
+            widget.clearButtonTooltip ?? widget.labels.clearSelection,
         onClear: () {
           _dropdownKey.currentState?.clear();
           widget.onChanged?.call(null);
@@ -290,7 +340,7 @@ class _SingleChipContainer<T> extends StatelessWidget {
     this.theme,
     this.item,
     this.showClearButton = false,
-    this.clearButtonTooltip,
+    required this.clearButtonTooltip,
     this.hintText,
     this.enabled = true,
     this.hasError = false,
@@ -301,7 +351,7 @@ class _SingleChipContainer<T> extends StatelessWidget {
   final FindDropdownThemeData? theme;
   final T? item;
   final bool showClearButton;
-  final String? clearButtonTooltip;
+  final String clearButtonTooltip;
   final String? hintText;
   final bool enabled;
   final bool hasError;
@@ -349,10 +399,11 @@ class _MultiChipContainer<T> extends StatelessWidget {
     required this.items,
     required this.dropdownKey,
     this.showClearButton = false,
-    this.clearButtonTooltip,
+    required this.clearButtonTooltip,
     this.hintText,
     this.enabled = true,
     this.hasError = false,
+    this.compareFn,
     required this.onMultipleItemsChanged,
     required this.buildChip,
   });
@@ -361,10 +412,11 @@ class _MultiChipContainer<T> extends StatelessWidget {
   final List<T> items;
   final GlobalKey<FindDropdownState<T>> dropdownKey;
   final bool showClearButton;
-  final String? clearButtonTooltip;
+  final String clearButtonTooltip;
   final String? hintText;
   final bool enabled;
   final bool hasError;
+  final FindDropdownCompareFn<T>? compareFn;
   final FindDropdownMultipleItemsChangedType<T> onMultipleItemsChanged;
   final Widget Function(
     BuildContext context,
@@ -398,7 +450,11 @@ class _MultiChipContainer<T> extends StatelessWidget {
                         enabled
                             ? () {
                                 final newList = items
-                                    .where((x) => x != item)
+                                    .where(
+                                      (x) =>
+                                          !(compareFn?.call(x, item) ??
+                                              x == item),
+                                    )
                                     .toList();
                                 dropdownKey.currentState?.setSelectedItem(
                                   newList,

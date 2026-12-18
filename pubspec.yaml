@@ -1,6 +1,6 @@
 name: find_dropdown_plus
 description: Simple and robust FindDropdown with item search feature, making it possible to use an offline item list or filtering URL for easy customization.
-version: 1.0.2
+version: 2.0.0
 homepage: https://github.com/deyvissoneduardo/find_dropdown_plus
 repository: https://github.com/deyvissoneduardo/find_dropdown_plus
 
@@ -9,7 +9,6 @@ environment:
   flutter: ">=3.50.0"
 
 dependencies:
-  select_dialog: ^2.0.2
   flutter:
     sdk: flutter
 
